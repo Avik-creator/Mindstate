@@ -21,6 +21,39 @@ Private, durable memory for AI agents. Mindstate gives coding, research, browser
 
 ## Architecture
 
+```mermaid
+flowchart TB
+    UI["Dashboard<br/>React 19 + SWR"]
+    AGENT["Coding, research, browser<br/>and automation agents"]
+
+    subgraph ROUTES["Next.js 16 App Router"]
+        AUTH["/api/auth<br/>Better Auth — owner sessions"]
+        REST["/api/v1<br/>REST"]
+        MCP["/api/mcp<br/>MCP server via mcp-handler"]
+    end
+
+    GUARD["lib/dal — apiGuard<br/>authenticate, scope, quota, rate limit"]
+    SVC["lib/application<br/>memory, session, handoff, briefing, audit services"]
+    DOM["lib/domain<br/>pure policy: scopes, relations, text search"]
+    REPO["lib/infrastructure/db<br/>Drizzle repositories"]
+    PG[("PostgreSQL / Neon")]
+
+    UI --> AUTH
+    UI --> REST
+    AGENT -->|scoped API key| REST
+    AGENT -->|scoped API key| MCP
+    AUTH -.->|session| GUARD
+    REST --> GUARD
+    MCP --> GUARD
+    GUARD --> SVC
+    SVC --> DOM
+    SVC --> REPO
+    REPO --> PG
+```
+
+Every route goes through `apiGuard`, so authentication, scope, and quota cannot be skipped by
+adding an endpoint. Every query below it is scoped to the authenticated owner.
+
 - [Next.js 16](https://nextjs.org/) App Router and React 19
 - PostgreSQL with [Drizzle ORM](https://orm.drizzle.team/); [Neon](https://neon.tech/) is recommended
 - [Better Auth](https://www.better-auth.com/) for authentication and sessions
@@ -282,6 +315,22 @@ The failure mode of long-lived memory is not forgetting, it is remembering somet
 being true. A decision recorded in March is still returned confidently in August after it changed.
 
 A memory can therefore be recorded as superseding or contradicting another:
+
+```mermaid
+flowchart LR
+    OLD["Memory recorded in March<br/><i>still true then</i>"]
+    NEW["Memory recorded in August"]
+    A["Memory A"]
+    B["Memory B"]
+
+    NEW -->|supersedes| OLD
+    A <-->|contradicts| B
+
+    OLD -.->|"searchable, flagged<br/>excluded from briefings"| OUT1["not offered as current"]
+    NEW -.-> OUT2["current"]
+    A -.->|both flagged| OUT3["both stay current"]
+    B -.-> OUT3
+```
 
 ```bash
 curl -X POST https://YOUR_DOMAIN/api/v1/memories/NEWER_ID/relations \
