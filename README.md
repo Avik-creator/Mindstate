@@ -326,7 +326,7 @@ flowchart LR
     NEW -->|supersedes| OLD
     A <-->|contradicts| B
 
-    OLD -.->|searchable, flagged<br/>excluded from briefings| OUT1["not offered as current"]
+    OLD -.->|"searchable, flagged<br/>excluded from briefings"| OUT1["not offered as current"]
     NEW -.-> OUT2["current"]
     A -.->|both flagged| OUT3["both stay current"]
     B -.-> OUT3
